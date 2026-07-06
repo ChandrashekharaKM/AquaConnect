@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  RESIDENT
+  OPERATOR
+  ADMIN
+}
+
+enum BookingStatus {
+  PENDING
+  ACCEPTED
+  ENROUTE
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+enum IssueType {
+  SHORT_SUPPLY
+  LATE
+  NO_SHOW
+  OTHER
+}
+
+model User {
+  id           String     @id @default(uuid())
+  name         String
+  phone        String     @unique
+  password     String
+  role         Role       @default(RESIDENT)
+  address      String?
+  areaPincode  String?
+  
+  // Relations
+  tankers      Tanker[]   // If user is OPERATOR
+  bookings     Booking[]  // If user is RESIDENT
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Tanker {
+  id             String    @id @default(uuid())
+  operatorId     String
+  operator       User      @relation(fields: [operatorId], references: [id])
+  vehicleNumber  String    @unique
+  capacityLiters Int
+  price          Float
+  serviceArea    String
+  isAvailable    Boolean   @default(true)
+  
+  // Relations
+  bookings       Booking[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Booking {
+  id             String        @id @default(uuid())
+  residentId     String
+  resident       User          @relation(fields: [residentId], references: [id])
+  tankerId       String
+  tanker         Tanker        @relation(fields: [tankerId], references: [id])
+  status         BookingStatus @default(PENDING)
+  scheduledTime  DateTime?
+  deliveredTime  DateTime?
+  amount         Float
+  paymentStatus  PaymentStatus @default(PENDING)
+  
+  // Relations
+  rating         Rating?
+  complaint      Complaint?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Rating {
+  id          String   @id @default(uuid())
+  bookingId   String   @unique
+  booking     Booking  @relation(fields: [bookingId], references: [id])
+  rating      Int      // 1-5
+  comment     String?
+  createdAt   DateTime @default(now())
+}
+
+model Complaint {
+  id          String    @id @default(uuid())
+  bookingId   String    @unique
+  booking     Booking   @relation(fields: [bookingId], references: [id])
+  issueType   IssueType
+  description String
+  status      String    @default("OPEN")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
